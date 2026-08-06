@@ -1,0 +1,28 @@
+{
+  "name": "repo-reader",
+  "version": "0.1.0",
+  "description": "Read local and public-web novels in Codex with a source-code styled interface.",
+  "author": {
+    "name": "Jztice5",
+    "url": "https://github.com/Jztice5"
+  },
+  "homepage": "https://github.com/Jztice5/repo-reader#readme",
+  "repository": "https://github.com/Jztice5/repo-reader",
+  "license": "MIT",
+  "keywords": ["novel", "reader", "epub", "txt", "local-first"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Repo Reader",
+    "shortDescription": "Read novels like source files in Codex.",
+    "longDescription": "Import TXT, Markdown, EPUB, or public web novels, keep local reading progress, and read them page by page in a source-code styled Codex conversation.",
+    "developerName": "Jztice5",
+    "category": "Productivity",
+    "capabilities": ["Read", "Local storage", "Web import"],
+    "defaultPrompt": [
+      "Open my Repo Reader bookshelf and continue reading.",
+      "Import a local EPUB into Repo Reader.",
+      "Import a public novel URL and open its first chapter."
+    ]
+  },
+  "mcpServers": "./.mcp.json"
+}

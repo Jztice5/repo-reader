@@ -1,0 +1,3 @@
+plugins/repo-reader/node_modules/
+plugins/repo-reader/.validation-deps/
+*.zip

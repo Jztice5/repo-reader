@@ -1,0 +1,6 @@
+node_modules/
+server/dist/*
+!server/dist/index.cjs
+coverage/
+.repo-reader-data/
+*.log

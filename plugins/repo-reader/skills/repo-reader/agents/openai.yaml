@@ -1,0 +1,4 @@
+interface:
+  display_name: "Repo Reader"
+  short_description: "Read local and public-web novels in Codex"
+  default_prompt: "Use $repo-reader to open my bookshelf and continue reading."

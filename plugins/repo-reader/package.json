@@ -1,0 +1,32 @@
+{
+  "name": "repo-reader",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@11.9.0",
+  "type": "module",
+  "description": "Local-first MCP server for reading novels in Codex.",
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit && esbuild server/src/index.ts --bundle --platform=node --format=cjs --target=node20 --outfile=server/dist/index.cjs",
+    "test": "pnpm build && tsx --test test/*.test.ts",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "format": "prettier --write \"server/src/**/*.ts\" \"test/**/*.ts\" \"*.json\" \"*.md\" \"docs/**/*.md\" \"skills/**/*.md\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.17.4",
+    "chardet": "^2.1.0",
+    "cheerio": "^1.1.2",
+    "iconv-lite": "^0.6.3",
+    "jszip": "^3.10.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "esbuild": "^0.28.1",
+    "prettier": "^3.6.2",
+    "tsx": "^4.20.5",
+    "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
