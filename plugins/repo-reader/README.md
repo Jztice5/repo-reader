@@ -10,7 +10,7 @@ Repo Reader 是一个本地优先的 Codex 小说阅读插件，以类似源代�
 
 - 导入 TXT、Markdown 和无 DRM 的 EPUB 文件。
 - 识别 UTF-8、GB18030 等常见文本编码。
-- 从用户有权访问的公开目录页发现章节，默认导入整本小说。
+- 从用户有权访问的公开目录页发现章节，默认导入整本小说；只有全部已发现章节保存成功后才允许阅读。
 - 默认每页约 2000 字，并尽量保持段落完整。
 - 自动保存阅读进度和书签，并同步网页小说的新章节。
 - 仅在已经阅读的范围内执行搜索和 Agent 问答，减少剧透。
@@ -50,7 +50,7 @@ Repo Reader is a local-first Codex plugin that displays novels as source-like pa
 
 - Imports TXT, Markdown, and DRM-free EPUB files.
 - Detects common text encodings including UTF-8 and GB18030.
-- Discovers chapters from permitted public table-of-contents pages and imports the complete discovered book by default.
+- Discovers chapters from permitted public table-of-contents pages and imports the complete discovered book by default; reading starts only after every discovered chapter is stored successfully.
 - Displays approximately 2,000 characters per page with paragraph-aware breaks.
 - Saves progress and bookmarks automatically and synchronizes new web chapters.
 - Restricts search and Agent answers to content already read to reduce spoilers.

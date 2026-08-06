@@ -1,6 +1,6 @@
 {
   "name": "repo-reader",
-  "version": "0.1.0",
+  "version": "0.1.0+codex.20260806064601",
   "description": "Read local and public-web novels in Codex with a source-code styled interface.",
   "author": {
     "name": "Jztice5",

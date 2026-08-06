@@ -16,6 +16,7 @@ import type {
   ReadingPage,
   ReadingProgress,
 } from "./types.js";
+import { bookLoadStatus } from "./types.js";
 import { slugify } from "./utils.js";
 
 const AUTO_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -99,6 +100,10 @@ export class RepoReaderService {
     );
   }
 
+  async getBook(idOrTitle: string): Promise<BookRecord> {
+    return this.storage.resolveBook(idOrTitle);
+  }
+
   async open(
     idOrTitle?: string,
     chapterNumber?: number,
@@ -115,6 +120,7 @@ export class RepoReaderService {
     const book = idOrTitle
       ? await this.storage.resolveBook(idOrTitle)
       : books[0];
+    this.assertReady(book);
     const progress = await this.storage.readProgress(book.id);
     if (chapterNumber !== undefined) {
       progress.chapterIndex = Math.max(0, Math.round(chapterNumber) - 1);
@@ -131,6 +137,7 @@ export class RepoReaderService {
     let book = idOrTitle
       ? await this.storage.resolveBook(idOrTitle)
       : await this.mostRecentBook();
+    this.assertReady(book);
     const progress = await this.storage.readProgress(book.id);
     const text = await this.storage.readChapter(book, progress.chapterIndex);
     const pages = paginate(text, progress.pageSize);
@@ -164,6 +171,7 @@ export class RepoReaderService {
     const book = idOrTitle
       ? await this.storage.resolveBook(idOrTitle)
       : await this.mostRecentBook();
+    this.assertReady(book);
     const progress = await this.storage.readProgress(book.id);
     if (progress.pageIndex > 0) {
       progress.pageIndex -= 1;
@@ -196,6 +204,7 @@ export class RepoReaderService {
     const book = idOrTitle
       ? await this.storage.resolveBook(idOrTitle)
       : await this.mostRecentBook();
+    this.assertReady(book);
     const progress = await this.storage.readProgress(book.id);
     const safeSize = Math.max(300, Math.min(4000, Math.round(pageSize)));
     const approximateOffset = progress.pageIndex * progress.pageSize;
@@ -211,6 +220,7 @@ export class RepoReaderService {
     const book = idOrTitle
       ? await this.storage.resolveBook(idOrTitle)
       : await this.mostRecentBook();
+    this.assertReady(book);
     const progress = await this.storage.readProgress(book.id);
     await this.storage.addBookmark(book.id, {
       createdAt: new Date().toISOString(),
@@ -228,6 +238,7 @@ export class RepoReaderService {
     const book = idOrTitle
       ? await this.storage.resolveBook(idOrTitle)
       : await this.mostRecentBook();
+    this.assertReady(book);
     const progress = await this.storage.readProgress(book.id);
     const normalizedQuery = query.trim().toLocaleLowerCase();
     if (!normalizedQuery) {
@@ -273,6 +284,7 @@ export class RepoReaderService {
     const book = idOrTitle
       ? await this.storage.resolveBook(idOrTitle)
       : await this.mostRecentBook();
+    this.assertReady(book);
     const progress = await this.storage.readProgress(book.id);
     const progressBoundary = `Only chapters 1-${progress.chapterIndex + 1}, through page ${progress.pageIndex + 1} of the current chapter, are readable.`;
     if (query?.trim()) {
@@ -379,6 +391,17 @@ export class RepoReaderService {
       right.updatedAt.localeCompare(left.updatedAt),
     );
     return withProgress[0].book;
+  }
+
+  private assertReady(book: BookRecord): void {
+    const load = bookLoadStatus(book);
+    if (load.loadedChapterCount !== load.discoveredChapterCount) {
+      throw new RepoReaderError(
+        "IMPORT E201",
+        "The full book load is incomplete",
+        `loaded ${load.loadedChapterCount} of ${load.discoveredChapterCount} discovered chapters`,
+      );
+    }
   }
 
   private async readAndSavePage(

@@ -49,6 +49,10 @@ test("bundled MCP server imports and opens a local novel", async () => {
       arguments: { path: bookPath },
     });
     assert.equal(imported.isError, undefined);
+    const importResult = imported.content.find((item) => item.type === "text");
+    assert.ok(importResult && importResult.type === "text");
+    assert.match(importResult.text, /"loadState": "ready"/u);
+    assert.match(importResult.text, /"discoveredChapters": 2/u);
 
     const opened = await client.callTool({
       name: "reader_open",

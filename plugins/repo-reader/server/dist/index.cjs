@@ -82280,6 +82280,16 @@ async function assertRobotsAllowed(value) {
     );
   }
 }
+function assertCompleteChapterLoad(discoveredChapterCount, loadedChapterCount, failedChapterUrl) {
+  if (loadedChapterCount === discoveredChapterCount) {
+    return;
+  }
+  throw new RepoReaderError(
+    "FETCH E111",
+    failedChapterUrl ? `Chapter could not be loaded: ${failedChapterUrl}` : `Only ${loadedChapterCount} of ${discoveredChapterCount} discovered chapters were loaded`,
+    "retry the import or choose a static table-of-contents page"
+  );
+}
 async function discoverPublicBook(value) {
   const landing = await fetchHtml(value);
   return {
@@ -82318,9 +82328,11 @@ async function importPublicUrl(value, maximumChapters) {
         await delay(waitMilliseconds);
       }
       const chapter = await fetchPublicChapter(link.title, link.url);
-      if (chapter) {
-        chapters.push(chapter);
+      if (!chapter) {
+        assertCompleteChapterLoad(links.length, chapters.length, link.url);
+        continue;
       }
+      chapters.push(chapter);
     }
   } else {
     const text3 = extractReadableText(discovery.landingHtml);
@@ -82339,10 +82351,15 @@ async function importPublicUrl(value, maximumChapters) {
       "try a static chapter or table-of-contents page"
     );
   }
+  assertCompleteChapterLoad(
+    links.length >= 3 ? links.length : 1,
+    chapters.length
+  );
   return {
     title: discovery.title,
     source: { type: "web", uri: discovery.canonicalUrl },
-    chapters
+    chapters,
+    discoveredChapterCount: links.length >= 3 ? links.length : 1
   };
 }
 
@@ -82398,6 +82415,15 @@ function paginate(text3, targetSize = 2e3) {
     pages.push(current.join("\n\n"));
   }
   return pages;
+}
+
+// server/src/types.ts
+function bookLoadStatus(book) {
+  return book.load ?? {
+    state: "ready",
+    discoveredChapterCount: book.chapters.length,
+    loadedChapterCount: book.chapters.length
+  };
 }
 
 // server/src/reader.ts
@@ -82467,6 +82493,9 @@ var RepoReaderService = class {
       await importPublicUrl(url, maximumChapters)
     );
   }
+  async getBook(idOrTitle) {
+    return this.storage.resolveBook(idOrTitle);
+  }
   async open(idOrTitle, chapterNumber, pageNumber) {
     const books = await this.storage.listBooks();
     if (books.length === 0) {
@@ -82477,6 +82506,7 @@ var RepoReaderService = class {
       );
     }
     const book = idOrTitle ? await this.storage.resolveBook(idOrTitle) : books[0];
+    this.assertReady(book);
     const progress = await this.storage.readProgress(book.id);
     if (chapterNumber !== void 0) {
       progress.chapterIndex = Math.max(0, Math.round(chapterNumber) - 1);
@@ -82490,6 +82520,7 @@ var RepoReaderService = class {
   }
   async next(idOrTitle) {
     let book = idOrTitle ? await this.storage.resolveBook(idOrTitle) : await this.mostRecentBook();
+    this.assertReady(book);
     const progress = await this.storage.readProgress(book.id);
     const text3 = await this.storage.readChapter(book, progress.chapterIndex);
     const pages = paginate(text3, progress.pageSize);
@@ -82519,6 +82550,7 @@ var RepoReaderService = class {
   }
   async previous(idOrTitle) {
     const book = idOrTitle ? await this.storage.resolveBook(idOrTitle) : await this.mostRecentBook();
+    this.assertReady(book);
     const progress = await this.storage.readProgress(book.id);
     if (progress.pageIndex > 0) {
       progress.pageIndex -= 1;
@@ -82540,6 +82572,7 @@ var RepoReaderService = class {
   }
   async setPageSize(idOrTitle, pageSize) {
     const book = idOrTitle ? await this.storage.resolveBook(idOrTitle) : await this.mostRecentBook();
+    this.assertReady(book);
     const progress = await this.storage.readProgress(book.id);
     const safeSize = Math.max(300, Math.min(4e3, Math.round(pageSize)));
     const approximateOffset = progress.pageIndex * progress.pageSize;
@@ -82549,6 +82582,7 @@ var RepoReaderService = class {
   }
   async addBookmark(idOrTitle, note) {
     const book = idOrTitle ? await this.storage.resolveBook(idOrTitle) : await this.mostRecentBook();
+    this.assertReady(book);
     const progress = await this.storage.readProgress(book.id);
     await this.storage.addBookmark(book.id, {
       createdAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -82559,6 +82593,7 @@ var RepoReaderService = class {
   }
   async searchReadContent(idOrTitle, query, maximumResults = 6) {
     const book = idOrTitle ? await this.storage.resolveBook(idOrTitle) : await this.mostRecentBook();
+    this.assertReady(book);
     const progress = await this.storage.readProgress(book.id);
     const normalizedQuery = query.trim().toLocaleLowerCase();
     if (!normalizedQuery) {
@@ -82590,6 +82625,7 @@ var RepoReaderService = class {
   }
   async agentContext(idOrTitle, query) {
     const book = idOrTitle ? await this.storage.resolveBook(idOrTitle) : await this.mostRecentBook();
+    this.assertReady(book);
     const progress = await this.storage.readProgress(book.id);
     const progressBoundary = `Only chapters 1-${progress.chapterIndex + 1}, through page ${progress.pageIndex + 1} of the current chapter, are readable.`;
     if (query?.trim()) {
@@ -82690,6 +82726,16 @@ var RepoReaderService = class {
       (left, right) => right.updatedAt.localeCompare(left.updatedAt)
     );
     return withProgress[0].book;
+  }
+  assertReady(book) {
+    const load2 = bookLoadStatus(book);
+    if (load2.loadedChapterCount !== load2.discoveredChapterCount) {
+      throw new RepoReaderError(
+        "IMPORT E201",
+        "The full book load is incomplete",
+        `loaded ${load2.loadedChapterCount} of ${load2.discoveredChapterCount} discovered chapters`
+      );
+    }
   }
   async readAndSavePage(book, progress) {
     if (progress.chapterIndex < 0 || progress.chapterIndex >= book.chapters.length) {
@@ -82849,6 +82895,11 @@ var LibraryStorage = class {
       createdAt: existing?.createdAt ?? timestamp,
       updatedAt: timestamp,
       lastSyncAt: imported.source.type === "web" ? timestamp : void 0,
+      load: {
+        state: "ready",
+        discoveredChapterCount: imported.discoveredChapterCount ?? imported.chapters.length,
+        loadedChapterCount: imported.chapters.length
+      },
       chapters: chapterRecords
     };
     library.books = [record2, ...library.books.filter((book) => book.id !== id)];
@@ -82906,7 +82957,12 @@ var LibraryStorage = class {
         records.map((chapter) => chapter.contentHash).join(":")
       ),
       updatedAt: now(),
-      lastSyncAt: now()
+      lastSyncAt: now(),
+      load: {
+        state: "ready",
+        discoveredChapterCount: (book.load?.discoveredChapterCount ?? book.chapters.length) + chapters.length,
+        loadedChapterCount: records.length
+      }
     };
     await this.updateBook(updated);
     return updated;
@@ -83025,6 +83081,9 @@ async function main() {
           author: book.author,
           sourceType: book.source.type,
           chapters: book.chapters.length,
+          discoveredChapters: bookLoadStatus(book).discoveredChapterCount,
+          loadedChapters: bookLoadStatus(book).loadedChapterCount,
+          loadState: bookLoadStatus(book).state,
           currentChapter: book.progress.chapterIndex + 1,
           currentPage: book.progress.pageIndex + 1,
           pageSize: book.progress.pageSize,
@@ -83049,7 +83108,10 @@ async function main() {
       return {
         bookId: book.id,
         title: book.title,
-        chapters: book.chapters.length
+        chapters: book.chapters.length,
+        discoveredChapters: bookLoadStatus(book).discoveredChapterCount,
+        loadedChapters: bookLoadStatus(book).loadedChapterCount,
+        loadState: bookLoadStatus(book).state
       };
     })
   );
@@ -83073,7 +83135,10 @@ async function main() {
       return {
         bookId: book.id,
         title: book.title,
-        chapters: book.chapters.length
+        chapters: book.chapters.length,
+        discoveredChapters: bookLoadStatus(book).discoveredChapterCount,
+        loadedChapters: bookLoadStatus(book).loadedChapterCount,
+        loadState: bookLoadStatus(book).state
       };
     })
   );
@@ -83089,7 +83154,11 @@ async function main() {
         openWorldHint: true
       }
     },
-    async ({ book }) => safely(async () => ({ addedChapters: await reader.sync(book, true) }))
+    async ({ book }) => safely(async () => {
+      const addedChapters = await reader.sync(book, true);
+      const updated = await reader.getBook(book);
+      return { addedChapters, loadState: bookLoadStatus(updated).state };
+    })
   );
   const optionalBook = external_exports.string().min(1).optional();
   server.registerTool(
