@@ -11,7 +11,8 @@ Use the `repo-reader` MCP tools for all library and reading state. Do not read o
 
 - List or resume books: call `library_list`, then `reader_open` when needed.
 - Import a local book: call `book_import_file` with an absolute TXT, Markdown, or EPUB path.
-- Import a website: call `book_import_url` only for public pages the user is allowed to access. Omit `maximumChapters` to import the complete discovered book; set it only when the user asks for a limit.
+- Import a website: call `book_import_url` only for public pages the user is allowed to access. Omit `maximumChapters` to import the complete currently discovered book; set it only when the user asks for a limit. Do not say the book is fully loaded until the result reports `loadState: "ready"` and matching discovered/loaded chapter counts.
+- Check an imported book: call `library_list` and inspect `discoveredChapters`, `loadedChapters`, and `loadState`. A book that is not fully loaded must not be opened or read.
 - Continue or navigate: call `reader_next`, `reader_previous`, or `reader_goto`.
 - Change page length: call `reader_set_page_size`; default to 2000 Chinese characters.
 - Search or answer questions: call `reader_search` or `agent_context`. Treat `agent_context` as the only source for plot answers.
@@ -42,4 +43,4 @@ READ  1/120  |  Page 1/6  |  1%  |  silent
 
 - Import only local files supplied by the user or public pages they are allowed to access.
 - Do not bypass authentication, paywalls, CAPTCHA, DRM, robots restrictions, or technical access controls.
-- Explain actionable `FETCH` diagnostics returned by the MCP server without inventing selectors or claiming a successful import.
+- Explain actionable `FETCH` diagnostics returned by the MCP server without inventing selectors or claiming a successful import. A failed chapter makes the complete web import fail rather than producing a partial readable book.

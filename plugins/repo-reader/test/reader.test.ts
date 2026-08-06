@@ -66,3 +66,22 @@ test("reader crosses a chapter boundary and bookmarks the new position", async (
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("reader rejects a web book whose full import is incomplete", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "repo-reader-test-"));
+  try {
+    const storage = new LibraryStorage(root);
+    const service = new RepoReaderService(storage);
+    await service.initialize();
+    const book = await storage.saveImportedBook({
+      title: "Incomplete web novel",
+      source: { type: "web", uri: "https://example.com/book" },
+      chapters: [{ title: "Chapter 1", text: "Readable chapter content." }],
+      discoveredChapterCount: 2,
+    });
+
+    await assert.rejects(service.open(book.id), /full book load is incomplete/u);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

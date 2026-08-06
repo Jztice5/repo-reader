@@ -5,6 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import iconv from "iconv-lite";
 import JSZip from "jszip";
+import { RepoReaderError } from "../server/src/errors.js";
 import { importEpubFile } from "../server/src/importers/epub.js";
 import {
   extractChapterLinks,
@@ -14,7 +15,10 @@ import {
   decodeTextBuffer,
   splitChapters,
 } from "../server/src/importers/text.js";
-import { importPublicUrl } from "../server/src/importers/web.js";
+import {
+  assertCompleteChapterLoad,
+  importPublicUrl,
+} from "../server/src/importers/web.js";
 
 test("splitChapters recognizes Chinese and English headings", () => {
   const chapters = splitChapters(
@@ -52,6 +56,18 @@ test("web importer blocks loopback targets before fetching", async () => {
   await assert.rejects(
     importPublicUrl("http://127.0.0.1/private-book"),
     /Private or local network addresses are not allowed/u,
+  );
+});
+
+test("web importer rejects a partial discovered chapter set", () => {
+  assert.throws(
+    () => assertCompleteChapterLoad(2, 1, "https://example.com/chapter-2"),
+    (error: unknown) =>
+      error instanceof RepoReaderError &&
+      error.code === "FETCH E111" &&
+      /Chapter could not be loaded: https:\/\/example\.com\/chapter-2/u.test(
+        error.message,
+      ),
   );
 });
 

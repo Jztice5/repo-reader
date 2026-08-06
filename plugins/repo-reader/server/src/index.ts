@@ -5,6 +5,7 @@ import { z } from "zod";
 import { diagnosticFrom } from "./errors.js";
 import { RepoReaderService } from "./reader.js";
 import { LibraryStorage } from "./storage.js";
+import { bookLoadStatus } from "./types.js";
 
 type ToolPayload = Record<string, unknown>;
 
@@ -61,6 +62,9 @@ async function main(): Promise<void> {
             author: book.author,
             sourceType: book.source.type,
             chapters: book.chapters.length,
+            discoveredChapters: bookLoadStatus(book).discoveredChapterCount,
+            loadedChapters: bookLoadStatus(book).loadedChapterCount,
+            loadState: bookLoadStatus(book).state,
             currentChapter: book.progress.chapterIndex + 1,
             currentPage: book.progress.pageIndex + 1,
             pageSize: book.progress.pageSize,
@@ -89,6 +93,9 @@ async function main(): Promise<void> {
           bookId: book.id,
           title: book.title,
           chapters: book.chapters.length,
+          discoveredChapters: bookLoadStatus(book).discoveredChapterCount,
+          loadedChapters: bookLoadStatus(book).loadedChapterCount,
+          loadState: bookLoadStatus(book).state,
         };
       }),
   );
@@ -116,6 +123,9 @@ async function main(): Promise<void> {
           bookId: book.id,
           title: book.title,
           chapters: book.chapters.length,
+          discoveredChapters: bookLoadStatus(book).discoveredChapterCount,
+          loadedChapters: bookLoadStatus(book).loadedChapterCount,
+          loadState: bookLoadStatus(book).state,
         };
       }),
   );
@@ -134,7 +144,11 @@ async function main(): Promise<void> {
       },
     },
     async ({ book }) =>
-      safely(async () => ({ addedChapters: await reader.sync(book, true) })),
+      safely(async () => {
+        const addedChapters = await reader.sync(book, true);
+        const updated = await reader.getBook(book);
+        return { addedChapters, loadState: bookLoadStatus(updated).state };
+      }),
   );
 
   const optionalBook = z.string().min(1).optional();

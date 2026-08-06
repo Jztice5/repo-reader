@@ -175,6 +175,23 @@ export interface PublicBookDiscovery {
   landingHtml: string;
 }
 
+export function assertCompleteChapterLoad(
+  discoveredChapterCount: number,
+  loadedChapterCount: number,
+  failedChapterUrl?: string,
+): void {
+  if (loadedChapterCount === discoveredChapterCount) {
+    return;
+  }
+  throw new RepoReaderError(
+    "FETCH E111",
+    failedChapterUrl
+      ? `Chapter could not be loaded: ${failedChapterUrl}`
+      : `Only ${loadedChapterCount} of ${discoveredChapterCount} discovered chapters were loaded`,
+    "retry the import or choose a static table-of-contents page",
+  );
+}
+
 export async function discoverPublicBook(
   value: string,
 ): Promise<PublicBookDiscovery> {
@@ -231,9 +248,11 @@ export async function importPublicUrl(
         await delay(waitMilliseconds);
       }
       const chapter = await fetchPublicChapter(link.title, link.url);
-      if (chapter) {
-        chapters.push(chapter);
+      if (!chapter) {
+        assertCompleteChapterLoad(links.length, chapters.length, link.url);
+        continue;
       }
+      chapters.push(chapter);
     }
   } else {
     const text = extractReadableText(discovery.landingHtml);
@@ -253,9 +272,14 @@ export async function importPublicUrl(
       "try a static chapter or table-of-contents page",
     );
   }
+  assertCompleteChapterLoad(
+    links.length >= 3 ? links.length : 1,
+    chapters.length,
+  );
   return {
     title: discovery.title,
     source: { type: "web", uri: discovery.canonicalUrl },
     chapters,
+    discoveredChapterCount: links.length >= 3 ? links.length : 1,
   };
 }

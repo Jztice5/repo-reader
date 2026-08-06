@@ -2,6 +2,8 @@ export type SourceType = "file" | "web";
 
 export type ReadingMode = "silent" | "assistant" | "companion";
 
+export type BookLoadState = "ready" | "syncing";
+
 export interface BookSource {
   type: SourceType;
   uri: string;
@@ -25,7 +27,14 @@ export interface BookRecord {
   createdAt: string;
   updatedAt: string;
   lastSyncAt?: string;
+  load?: BookLoadStatus;
   chapters: ChapterRecord[];
+}
+
+export interface BookLoadStatus {
+  state: BookLoadState;
+  discoveredChapterCount: number;
+  loadedChapterCount: number;
 }
 
 export interface LibraryIndex {
@@ -52,8 +61,19 @@ export interface ImportedBook {
   author?: string;
   source: BookSource;
   chapters: ImportedChapter[];
+  discoveredChapterCount?: number;
   originalName?: string;
   originalBytes?: Buffer;
+}
+
+export function bookLoadStatus(book: BookRecord): BookLoadStatus {
+  return (
+    book.load ?? {
+      state: "ready",
+      discoveredChapterCount: book.chapters.length,
+      loadedChapterCount: book.chapters.length,
+    }
+  );
 }
 
 export interface ReadingPage {

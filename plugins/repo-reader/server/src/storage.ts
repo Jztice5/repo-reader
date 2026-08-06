@@ -134,6 +134,12 @@ export class LibraryStorage {
       createdAt: existing?.createdAt ?? timestamp,
       updatedAt: timestamp,
       lastSyncAt: imported.source.type === "web" ? timestamp : undefined,
+      load: {
+        state: "ready",
+        discoveredChapterCount:
+          imported.discoveredChapterCount ?? imported.chapters.length,
+        loadedChapterCount: imported.chapters.length,
+      },
       chapters: chapterRecords,
     };
 
@@ -197,6 +203,13 @@ export class LibraryStorage {
       ),
       updatedAt: now(),
       lastSyncAt: now(),
+      load: {
+        state: "ready",
+        discoveredChapterCount:
+          (book.load?.discoveredChapterCount ?? book.chapters.length) +
+          chapters.length,
+        loadedChapterCount: records.length,
+      },
     };
     await this.updateBook(updated);
     return updated;
